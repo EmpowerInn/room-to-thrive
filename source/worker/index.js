@@ -85,7 +85,7 @@ function seminarJsonLd(origin, seminars) {
   const events = seminars.map(s => ({'@type':'Event', name:s.title, description:s.body, startDate:s.starts_at, endDate:new Date(Date.parse(s.starts_at) + s.duration_min*60000).toISOString(), eventAttendanceMode:'https://schema.org/OnlineEventAttendanceMode', eventStatus: s.status === 'cancelled' ? 'https://schema.org/EventCancelled' : 'https://schema.org/EventScheduled', inLanguage:s.lang, isAccessibleForFree:true, location:{'@type':'VirtualLocation', url:origin + '/seminars'}, organizer:{'@type':'Organization', name:'Room to Thrive', url:origin + '/'}, offers:{'@type':'Offer', price:'0', priceCurrency:'USD', url:origin + '/seminars', availability: s.capacity > 0 && s.registered >= s.capacity ? 'https://schema.org/SoldOut' : 'https://schema.org/InStock'}}));
   return '<script type="application/ld+json">' + JSON.stringify({'@context':'https://schema.org', '@graph':[org, ...events]}).replace(/</g,'\\u003c') + '</script>';
 }
-const securityHeaders = {'X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin','Permissions-Policy':'camera=(), microphone=(), geolocation=(), payment=()'};
+const securityHeaders = {'X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin','Permissions-Policy':'camera=(), microphone=(), geolocation=(), payment=(self \"https://www.paypal.com\")'};
 /* ---- family support requests (hardship help) ---- */
 const SUPPORT_CATEGORIES = new Set(['therapy','equipment','medical','school','housing','travel','other']);
 const SUPPORT_DOC_TYPES = new Set(['need','cost','guardian','other']);
