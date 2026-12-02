@@ -1,0 +1,12 @@
+{
+  "name": "room-to-thrive-azure",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --experimental-sqlite --no-warnings server.mjs",
+    "rebuild": "cd source && node build.mjs && cp dist/server/index.js ../worker.mjs"
+  }
+}

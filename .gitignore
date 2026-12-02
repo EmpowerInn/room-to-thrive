@@ -1,0 +1,6 @@
+node_modules/
+data/
+source/dist/
+*.db
+*.db-wal
+*.db-shm

@@ -1,0 +1,79 @@
+[
+  {
+    "id": "f23fcb32-f5ee-45a3-9655-dfc264a64c67",
+    "kind": "guide",
+    "lang": "en",
+    "title": "Autism and gene therapy — Autism Tree research talk",
+    "body": "Alysson Muotri discusses research at the 2022 Autism Tree Global Neuroscience Conference. This 58-minute English-language talk is for families who want to explore the science. It describes research and is not a treatment recommendation. For everyday support and a first introduction to autism, start with the family guides in this library.",
+    "location": "",
+    "event_date": "",
+    "link": "https://www.youtube.com/watch?v=_6DSodmCH08",
+    "created_at": "2026-11-30 02:34:23"
+  },
+  {
+    "id": "b2ca3a95-8497-4926-813c-75e6fa171dde",
+    "kind": "guide",
+    "lang": "en",
+    "title": "Understanding the autism spectrum — video and family guide",
+    "body": "Watch the original educational video from Rhesus Medicine. It introduces autism and how clinicians describe it.\n\nThe spectrum describes a range of experiences. A child may want company and find noisy rooms exhausting, or understand a conversation and prefer to respond through gestures, typing, or pictures. Support needs can change with the situation.\n\nAs you watch, think about what helps your child communicate, feel comfortable, and join activities they choose. Ask them in a way they can answer. Bring their preferences and any questions to a qualified professional. This video is general education.",
+    "location": "",
+    "event_date": "",
+    "link": "https://www.youtube.com/watch?v=p6Xd4cg40no",
+    "created_at": "2026-11-30 02:32:58"
+  },
+  {
+    "id": "971475af-8621-47de-b037-5db1055d1d1b",
+    "kind": "activity",
+    "lang": "en",
+    "title": "Special Olympics — Explore sports and become an athlete",
+    "body": "Learn about Special Olympics sports and find a local program. Ask about age and eligibility, what beginners can try, and any accommodations your child would like. Let your child choose a sport they are curious about.",
+    "location": "",
+    "event_date": "",
+    "link": "https://www.specialolympics.org/get-involved/athlete",
+    "created_at": "2026-11-30 02:31:55"
+  },
+  {
+    "id": "ce0a1796-59b8-4694-9e3a-ac1a8a045eac",
+    "kind": "guide",
+    "lang": "en",
+    "title": "Royal ABA — Provider information",
+    "body": "ABA provider to explore. Contact the provider to confirm service locations, current availability, insurance, and how they respond when a child asks for a break.",
+    "location": "",
+    "event_date": "",
+    "link": "https://royalaba.com/",
+    "created_at": "2026-11-30 02:31:54"
+  },
+  {
+    "id": "435b3017-6d44-4954-863c-e62d81fd7eac",
+    "kind": "guide",
+    "lang": "en",
+    "title": "Raising Brilliance — Find autism support near you",
+    "body": "A family resource directory for exploring local support, therapy options, school resources, and benefits. Search by state or city and confirm details with the individual organization.",
+    "location": "",
+    "event_date": "",
+    "link": "https://raisingbrilliance.org/",
+    "created_at": "2026-11-30 02:31:53"
+  },
+  {
+    "id": "4e3dec43-6fc3-46c3-a785-d609650463c3",
+    "kind": "guide",
+    "lang": "en",
+    "title": "Brighter Strides ABA — Provider information",
+    "body": "ABA provider to explore. Ask which services are offered near you, whether they accept your insurance, and how they include your child and family in setting goals.",
+    "location": "",
+    "event_date": "",
+    "link": "https://www.brighterstridesaba.com/",
+    "created_at": "2026-11-30 02:31:52"
+  },
+  {
+    "id": "ea1a3b2f-85ac-48b9-8d4a-27d28e508230",
+    "kind": "guide",
+    "lang": "en",
+    "title": "CDC — Autism materials and resources",
+    "body": "Start here for family-friendly information on autism, developmental milestones, and materials to share with caregivers or educators. If you are concerned about your child’s development, bring your observations and questions to their care team.",
+    "location": "",
+    "event_date": "",
+    "link": "https://www.cdc.gov/autism/communication-resources/index.html",
+    "created_at": "2026-11-30 02:31:51"
+  }
+]

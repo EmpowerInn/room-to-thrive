@@ -1,0 +1,83 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Admin · Room to Thrive</title>
+<style>
+:root{--ink:#13382f;--muted:#456052;--paper:#faf9f3;--line:#b9d0bf;--mint:#dcece0;--gold:#f5d682;--accent:#a55023;--white:#fff;--bad:#8a1c1c}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:1rem/1.6 system-ui,sans-serif}
+a{color:inherit}h1,h2{font-family:Georgia,serif;letter-spacing:-.03em;line-height:1.1}h1{font-size:clamp(2rem,5vw,2.8rem);margin:.2em 0}h2{font-size:1.6rem;margin:.2em 0 .5em}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;padding:14px 16px;border-bottom:1px solid var(--line);max-width:1100px;margin:auto}
+.brand{font-weight:800;text-decoration:none;font-size:1.15rem}.wrap{max-width:1100px;margin:auto;padding:16px}
+.card{background:var(--white);border:1px solid var(--line);border-radius:16px;padding:1.1rem 1.25rem;margin-bottom:1rem}
+.narrow{max-width:30rem;margin:6vh auto}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:1rem}
+.stat{display:flex;flex-direction:column;gap:.2rem;text-decoration:none;background:var(--white);border:1px solid var(--line);border-top:6px solid var(--mint);border-radius:16px;padding:1rem 1.1rem}
+.stat strong{font:600 2rem/1 Georgia,serif}.stat span{color:var(--muted)}.stat em{font-style:normal;font-weight:700;text-decoration:underline;margin-top:.3rem}.stat.alert{border-top-color:var(--gold)}
+label{display:block;margin:.6rem 0}label span{display:block;font-weight:600;margin-bottom:.2rem}
+input,select{font:inherit;width:100%;padding:.6rem .7rem;border:1px solid #8aa596;border-radius:10px;background:#fff;color:var(--ink)}
+.btn{font:inherit;font-weight:700;border:2px solid var(--ink);background:var(--ink);color:#fff;border-radius:999px;padding:.55rem 1.1rem;cursor:pointer;text-decoration:none;display:inline-block}
+.btn.light{background:#fff;color:var(--ink)}.btn:disabled{opacity:.6;cursor:wait}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.actions{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.8rem}.small{font-size:.9rem;color:var(--muted)}
+.err{color:var(--bad);font-weight:700}.err:empty,.ok:empty{display:none}.ok{color:#1f6b45;font-weight:700}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.5rem .4rem;border-bottom:1px solid var(--line);vertical-align:top}
+.tablewrap{overflow-x:auto}.pill{display:inline-block;border-radius:999px;padding:.05rem .6rem;background:var(--mint);font-size:.85rem;font-weight:700}
+.checks li{margin:.2rem 0}.pair{display:grid;grid-template-columns:1fr 1fr;gap:0 1rem}@media(max-width:620px){.pair{grid-template-columns:1fr}}
+[hidden]{display:none!important}
+</style></head><body>
+<header class="bar"><a class="brand" href="/">✦ Room to Thrive</a><span id="who" class="small"></span></header>
+<main class="wrap" id="main">
+<section id="login" class="card narrow" hidden aria-labelledby="login-title"><h1 id="login-title">Admin sign in</h1><p class="small">For the Room to Thrive team only.</p>
+<form id="login-form"><label><span>Username</span><input name="username" autocomplete="username" required autocapitalize="none" spellcheck="false"></label><label><span>Password</span><input name="password" type="password" autocomplete="current-password" required></label><p id="login-err" class="err" role="alert"></p><div class="actions"><button class="btn" type="submit">Sign in</button></div></form></section>
+<section id="setup" class="card narrow" hidden aria-labelledby="setup-title"><h1 id="setup-title">Create the owner account</h1><p class="small">No admin account exists yet. The first account becomes the owner, who can add other admins.</p>
+<form id="setup-form"><label id="setup-code-row"><span>Setup code (the ADMIN_SETUP_CODE secret)</span><input name="code" type="password" autocomplete="off"></label><label><span>Your name</span><input name="display_name" autocomplete="name" maxlength="80"></label><label><span>Username</span><input name="username" autocomplete="username" required autocapitalize="none" spellcheck="false" pattern="[a-z0-9._\-]{3,40}"></label><label><span>Password (at least 12 characters)</span><input name="password" type="password" autocomplete="new-password" required minlength="12"></label><p id="setup-err" class="err" role="alert"></p><div class="actions"><button class="btn" type="submit">Create account and sign in</button></div></form></section>
+<div id="portal" hidden>
+<h1 tabindex="-1" id="portal-title">Admin portal</h1><p class="small">Signed in. Editing tools now appear on the site pages below. You will be signed out after 12 hours.</p>
+<section aria-labelledby="todo-title"><h2 id="todo-title">Content to manage</h2><div class="grid" id="stats"></div></section>
+<section class="card" aria-labelledby="setup-check-title"><h2 id="setup-check-title">Site setup</h2><ul class="checks" id="checks"></ul></section>
+<section class="card" id="users-card" hidden aria-labelledby="users-title"><h2 id="users-title">Admin accounts</h2><div class="tablewrap"><table><thead><tr><th scope="col">Username</th><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Last sign-in</th><th scope="col"><span class="small">Actions</span></th></tr></thead><tbody id="users"></tbody></table></div>
+<h3>Add an admin</h3><form id="add-form"><div class="pair"><label><span>Username</span><input name="username" required autocapitalize="none" spellcheck="false" pattern="[a-z0-9._\-]{3,40}" autocomplete="off"></label><label><span>Name</span><input name="display_name" maxlength="80" autocomplete="off"></label></div><div class="pair"><label><span>Temporary password (at least 12 characters)</span><input name="password" type="password" required minlength="12" autocomplete="new-password"></label><label><span>Role</span><select name="role"><option value="editor">Editor: manages content</option><option value="owner">Owner: also manages admin accounts</option></select></label></div><p id="add-msg" role="status"></p><div class="actions"><button class="btn" type="submit">Add admin</button></div></form></section>
+<section class="card" aria-labelledby="pw-title"><h2 id="pw-title">Change your password</h2><form id="pw-form"><div class="pair"><label><span>Current password</span><input name="current" type="password" required autocomplete="current-password"></label><label><span>New password (at least 12 characters)</span><input name="password" type="password" required minlength="12" autocomplete="new-password"></label></div><p id="pw-msg" role="status"></p><div class="actions"><button class="btn" type="submit">Change password</button><button class="btn light" type="button" id="logout">Sign out</button></div></form></section>
+</div>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const api=async(path,method='GET',body)=>{const r=await fetch('/api/admin/'+path,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,credentials:'same-origin'});const out=await r.json().catch(()=>({}));if(!r.ok)throw Error(out.error||'Something went wrong.');return out;};
+const formData=f=>Object.fromEntries(new FormData(f));
+const say=(n,t,ok)=>{n.textContent=t;n.className=ok?'ok':'err';};
+let me=null;
+async function start(){
+ const s=await api('me');me=s.user;
+ $('#login').hidden=!!me||s.setupNeeded;$('#setup').hidden=!!me||!s.setupNeeded;$('#portal').hidden=!me;
+ $('#setup-code-row').hidden=s.platformOwner;
+ $('#who').textContent=me?('Signed in as '+(me.display_name||me.username)+' ('+me.role+')'):'';
+ if(!me){(s.setupNeeded?$('#setup input:not([hidden])'):$('#login input')).focus();return;}
+ loadOverview();if(me.role==='owner')loadUsers();
+}
+function stat(n,label,link,href,alert){const a=document.createElement('a');a.className='stat'+(alert?' alert':'');a.href=href;const b=document.createElement('strong');b.textContent=n==null?'–':n;const s=document.createElement('span');s.textContent=label;const e=document.createElement('em');e.textContent=link;a.append(b,s,e);return a;}
+async function loadOverview(){
+ const o=await api('overview');
+ $('#stats').replaceChildren(
+  stat(o.supportPending,'support requests waiting for review','Review requests','/family-support#support-review',o.supportPending>0),
+  stat(o.chatsNeedingTeam,'help chats asking for the team (last 14 days)','Answer chats','/help#help-chat',o.chatsNeedingTeam>0),
+  stat(o.seminarsUpcoming,'upcoming seminars, with '+(o.registrationsUpcoming??0)+' families registered','Manage seminars','/seminars'),
+  stat(o.libraryEntries,'resources, activities and places in the library','Edit the library','/guides#library'),
+  stat(o.supportApproved,'family stories published','See family stories','/family-support'));
+ const c=[[o.email,'Emails (RESEND_API_KEY and EMAIL_FROM)'],[o.ai,'AI assistant and document review (OPENAI_API_KEY)'],[o.documentKey,'Document encryption (DOCUMENT_KEY)']];
+ $('#checks').replaceChildren(...c.map(([ok,t])=>{const li=document.createElement('li');li.textContent=(ok?'✓ Ready: ':'✗ Not set: ')+t;return li;}));
+}
+async function loadUsers(){
+ $('#users-card').hidden=false;const {users,me:myId}=await api('users');
+ $('#users').replaceChildren(...users.map(u=>{const tr=document.createElement('tr');const td=t=>{const d=document.createElement('td');d.textContent=t;return d;};
+  const role=document.createElement('td');const p=document.createElement('span');p.className='pill';p.textContent=u.role;role.append(p);
+  const act=document.createElement('td');
+  const reset=document.createElement('button');reset.className='btn light';reset.type='button';reset.textContent='Reset password';
+  reset.onclick=async()=>{const pw=prompt('New temporary password for '+u.username+' (at least 12 characters):');if(!pw)return;try{await api('users/'+u.id+'/password','POST',{password:pw});reset.textContent='Password reset';}catch(e){reset.textContent=e.message;}};
+  act.append(reset);
+  if(u.id!==myId){const del=document.createElement('button');del.className='btn light';del.type='button';del.textContent='Remove';let armed=false;
+   del.onclick=async()=>{if(!armed){armed=true;del.textContent='Click again to remove';return;}try{await api('users/'+u.id,'DELETE');loadUsers();}catch(e){del.textContent=e.message;}};act.append(' ',del);}
+  tr.append(td(u.username),td(u.display_name||'—'),role,td(u.last_login_at?u.last_login_at.slice(0,16)+' UTC':'Never'),act);return tr;}));
+}
+$('#login-form').onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;try{await api('login','POST',formData(e.target));e.target.reset();await start();$('#portal-title').focus();}catch(err){say($('#login-err'),err.message);}finally{b.disabled=false;}};
+$('#setup-form').onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;try{await api('setup','POST',formData(e.target));await start();$('#portal-title').focus();}catch(err){say($('#setup-err'),err.message);}finally{b.disabled=false;}};
+$('#add-form').onsubmit=async e=>{e.preventDefault();try{await api('users','POST',formData(e.target));say($('#add-msg'),'Admin added. Share the temporary password privately and ask them to change it.',true);e.target.reset();loadUsers();}catch(err){say($('#add-msg'),err.message);}};
+$('#pw-form').onsubmit=async e=>{e.preventDefault();try{await api('password','POST',formData(e.target));say($('#pw-msg'),'Password changed. Other devices were signed out.',true);e.target.reset();}catch(err){say($('#pw-msg'),err.message);}};
+$('#logout').onclick=async()=>{await api('logout','POST',{});location.reload();};
+start().catch(e=>{document.querySelector('main').prepend(Object.assign(document.createElement('p'),{className:'err',textContent:'The admin portal is not available: '+e.message+'. Has migration 0007 been run?'}));});
+</script></body></html>
