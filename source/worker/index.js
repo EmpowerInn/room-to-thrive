@@ -85,6 +85,20 @@ function seminarJsonLd(origin, seminars) {
   const events = seminars.map(s => ({'@type':'Event', name:s.title, description:s.body, startDate:s.starts_at, endDate:new Date(Date.parse(s.starts_at) + s.duration_min*60000).toISOString(), eventAttendanceMode:'https://schema.org/OnlineEventAttendanceMode', eventStatus: s.status === 'cancelled' ? 'https://schema.org/EventCancelled' : 'https://schema.org/EventScheduled', inLanguage:s.lang, isAccessibleForFree:true, location:{'@type':'VirtualLocation', url:origin + '/seminars'}, organizer:{'@type':'Organization', name:'Room to Thrive', url:origin + '/'}, offers:{'@type':'Offer', price:'0', priceCurrency:'USD', url:origin + '/seminars', availability: s.capacity > 0 && s.registered >= s.capacity ? 'https://schema.org/SoldOut' : 'https://schema.org/InStock'}}));
   return '<script type="application/ld+json">' + JSON.stringify({'@context':'https://schema.org', '@graph':[org, ...events]}).replace(/</g,'\\u003c') + '</script>';
 }
+/* ---- email updates (newsletter sign-up) ---- */
+const NEWSLETTER_TOPICS = ['seminars','guides','resources'];
+const newsletterCopy = {
+  en:{subject:'Welcome to Room to Thrive email updates',hi:'Hi',thanks:'Thank you for signing up. About twice a month we will send you one practical tip, upcoming parent seminars and new free resources.',start:'While you wait for the first one, our family guides are a good place to start: ',unsub:'Changed your mind? Unsubscribe any time: ',privacy:'You are receiving this because you signed up on Room to Thrive (Empower Inn, LLC). Reply to this email to ask us to delete your details.'},
+  es:{subject:'Bienvenido a los correos de Room to Thrive',hi:'Hola',thanks:'Gracias por suscribirte. Unas dos veces al mes te enviaremos un consejo práctico, los próximos seminarios para padres y nuevos recursos gratuitos.',start:'Mientras llega el primero, nuestras guías para familias son un buen punto de partida: ',unsub:'¿Cambiaste de idea? Puedes darte de baja cuando quieras: ',privacy:'Recibes este correo porque te suscribiste en Room to Thrive (Empower Inn, LLC). Responde a este correo si quieres que borremos tus datos.'},
+  fr:{subject:'Bienvenue dans les nouvelles de Room to Thrive',hi:'Bonjour',thanks:'Merci de votre inscription. Environ deux fois par mois, nous vous enverrons un conseil pratique, les prochains séminaires pour parents et de nouvelles ressources gratuites.',start:'En attendant le premier, nos guides pour les familles sont un bon point de départ : ',unsub:'Vous avez changé d’avis ? Désabonnez-vous à tout moment : ',privacy:'Vous recevez cet e-mail car vous vous êtes inscrit sur Room to Thrive (Empower Inn, LLC). Répondez à cet e-mail pour demander la suppression de vos données.'},
+};
+function newsletterWelcome(sub, origin) {
+  const c = newsletterCopy[sub.lang] || newsletterCopy.en;
+  const lines = [c.hi + (sub.name ? ' ' + sub.name : '') + ',', c.thanks, c.start + origin + '/guides', c.unsub + origin + '/newsletter#unsubscribe-' + sub.token, '— Room to Thrive', c.privacy];
+  const html = '<div style="font:16px/1.6 system-ui,sans-serif;color:#13382f;max-width:560px">' + lines.map(line => '<p>' + escapeHtml(line).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#13382f">$1</a>') + '</p>').join('') + '</div>';
+  return {to:[sub.email], subject:c.subject, text:lines.join('\n\n'), html};
+}
+const csvCell = value => { let v = String(value ?? ''); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
 const securityHeaders = {'X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin','Permissions-Policy':'camera=(), microphone=(), geolocation=(), payment=(self \"https://www.paypal.com\")'};
 /* ---- family support requests (hardship help) ---- */
 const SUPPORT_CATEGORIES = new Set(['therapy','equipment','medical','school','housing','travel','other']);
@@ -251,6 +265,7 @@ const PAGES = {
   '/guides/daily-life': {view:'guides-daily-life', title:'Daily life and community · Room to Thrive', desc:'Routines, sleep, outings, activities and family support for families of autistic children.'},
   '/help': {view:'help', title:'Ask for help · Room to Thrive', desc:'Chat with the Room to Thrive assistant about benefits, school or next steps, or email us for help finding a professional.'},
   '/family-support': {view:'family-support', title:'Family support requests · Room to Thrive', desc:'Families of autistic children going through a hard time can ask for help with a specific cost. Every request and its documents are checked before it is shared.'},
+  '/newsletter': {view:'newsletter', title:'Email updates · Room to Thrive', desc:'Get one short email about twice a month with a practical tip, upcoming parent seminars and new free resources for families of autistic children.'},
   '/about': {view:'about', title:'About us · Room to Thrive', desc:'Room to Thrive is run by Empower Inn, LLC, owned by Peter Ciprian. Learn how we work and how we handle your information.'},
 };
 export default {
@@ -389,6 +404,70 @@ export default {
         return json({error:'Seminars are temporarily unavailable. Please try again soon.'},503);
       }
     }
+    if (url.pathname.startsWith('/api/newsletter')) {
+      const sameOrigin = request.headers.get('Origin') === url.origin;
+      const readJson = async limit => {
+        if (!request.headers.get('Content-Type')?.startsWith('application/json')) throw new RangeError('Expected JSON.');
+        const raw = await request.text();
+        if (raw.length > limit) throw new RangeError('That is too long.');
+        return JSON.parse(raw);
+      };
+      const text = (data, name, limit) => typeof data?.[name] === 'string' ? data[name].trim().slice(0, limit) : '';
+      try {
+        if (url.pathname === '/api/newsletter/subscribe' && request.method === 'POST') {
+          if (!sameOrigin) return json({error:'Please sign up from the Room to Thrive page.'}, 403);
+          const data = await readJson(3000);
+          if (text(data, 'website', 200)) return json({subscribed:true}, 201);
+          const email = text(data, 'email', 160).toLowerCase();
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || data.consent !== true) return json({error:'Please add a valid email and tick the consent box.'}, 400);
+          const name = text(data, 'name', 80);
+          const lang = ['en','es','fr'].includes(text(data, 'lang', 5)) ? text(data, 'lang', 5) : 'en';
+          const topics = (Array.isArray(data.topics) ? data.topics : []).filter(t => NEWSLETTER_TOPICS.includes(t)).join(',');
+          const source = text(data, 'source', 40).replace(/[^\w.-]/g, '');
+          const burst = await env.DB.prepare("SELECT COUNT(*) AS n FROM newsletter_subscribers WHERE updated_at >= datetime('now','-10 minutes')").first();
+          if ((burst?.n || 0) >= 200) return json({error:'Too many sign-ups right now. Please try again in a few minutes.'}, 429);
+          const existing = await env.DB.prepare('SELECT status, token, updated_at FROM newsletter_subscribers WHERE email = ?').bind(email).first();
+          if (existing?.status === 'subscribed' && Date.parse(existing.updated_at.replace(' ', 'T') + 'Z') > Date.now() - 60000) return json({subscribed:true}, 200);
+          const token = existing?.token || newToken();
+          await env.DB.prepare("INSERT INTO newsletter_subscribers (email, name, lang, topics, source, status, token) VALUES (?, ?, ?, ?, ?, 'subscribed', ?) ON CONFLICT(email) DO UPDATE SET name = CASE WHEN excluded.name != '' THEN excluded.name ELSE newsletter_subscribers.name END, lang = excluded.lang, topics = excluded.topics, status = 'subscribed', unsubscribed_at = NULL, updated_at = datetime('now')").bind(email, name, lang, topics, source, token).run();
+          if (existing?.status !== 'subscribed') {
+            const mailed = sendEmails(env, [newsletterWelcome({email, name, lang, token}, url.origin)]).catch(() => 0);
+            ctx?.waitUntil ? ctx.waitUntil(mailed) : await mailed;
+          }
+          return json({subscribed:true, emailed:Boolean(env.RESEND_API_KEY && env.EMAIL_FROM)}, existing ? 200 : 201);
+        }
+        if (url.pathname === '/api/newsletter/unsubscribe' && request.method === 'POST') {
+          if (!sameOrigin) return json({error:'Please unsubscribe from the Room to Thrive page.'}, 403);
+          const data = await readJson(500);
+          const token = text(data, 'token', 64);
+          if (!/^[0-9a-f]{64}$/.test(token)) return json({error:'This unsubscribe link is not valid.'}, 400);
+          const sub = await env.DB.prepare('SELECT id FROM newsletter_subscribers WHERE token = ?').bind(token).first();
+          if (!sub) return json({error:'We could not find this subscription. It may already be removed.'}, 404);
+          await env.DB.prepare("UPDATE newsletter_subscribers SET status = 'unsubscribed', unsubscribed_at = datetime('now'), updated_at = datetime('now') WHERE id = ?").bind(sub.id).run();
+          return json({unsubscribed:true});
+        }
+        if (!editor) return json({error:'Please sign in as an editor.'}, 403);
+        if (url.pathname === '/api/newsletter/subscribers' && request.method === 'GET') {
+          const {results} = await env.DB.prepare('SELECT id, email, name, lang, topics, source, status, created_at, unsubscribed_at FROM newsletter_subscribers ORDER BY created_at DESC LIMIT 5000').all();
+          if (url.searchParams.get('format') === 'csv') {
+            const rows = [['email','name','language','topics','source','status','signed_up','unsubscribed'], ...results.filter(r => url.searchParams.get('all') === '1' || r.status === 'subscribed').map(r => [r.email, r.name, r.lang, r.topics, r.source, r.status, r.created_at, r.unsubscribed_at || ''])];
+            return new Response(rows.map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n', {headers:{'Content-Type':'text/csv; charset=utf-8', 'Content-Disposition':'attachment; filename="room-to-thrive-email-list.csv"', 'Cache-Control':'no-store'}});
+          }
+          return json({subscribers:results, subscribed:results.filter(r => r.status === 'subscribed').length, email:Boolean(env.RESEND_API_KEY && env.EMAIL_FROM)});
+        }
+        const removing = /^\/api\/newsletter\/subscribers\/(\d+)$/.exec(url.pathname);
+        if (removing && request.method === 'DELETE') {
+          if (!sameOrigin) return json({error:'Please use the Room to Thrive page.'}, 403);
+          await env.DB.prepare('DELETE FROM newsletter_subscribers WHERE id = ?').bind(Number(removing[1])).run();
+          return json({removed:true});
+        }
+        return json({error:'Not found.'}, 404);
+      } catch (error) {
+        if (error instanceof RangeError || error instanceof SyntaxError) return json({error:error.message}, 400);
+        console.error('Newsletter error', error);
+        return json({error:'Something went wrong. Please try again.'}, 500);
+      }
+    }
     if (url.pathname === '/admin' && (request.method === 'GET' || request.method === 'HEAD')) {
       return new Response(adminPage, {headers:{'Content-Type':'text/html; charset=utf-8', 'Cache-Control':'no-store', 'X-Frame-Options':'DENY', 'Content-Security-Policy':"default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; form-action 'self'", 'X-Robots-Tag':'noindex', ...securityHeaders}});
     }
@@ -443,6 +522,7 @@ export default {
             registrationsUpcoming: await count("SELECT COUNT(*) AS n FROM seminar_registrations r JOIN seminars s ON s.id = r.seminar_id WHERE s.starts_at >= ? AND r.status = 'registered'", new Date().toISOString()),
             chatsNeedingTeam: await count("SELECT COUNT(DISTINCT thread) AS n FROM help_chat_messages WHERE needs_admin = 1 AND created_at >= datetime('now','-14 days')"),
             libraryEntries: await count('SELECT COUNT(*) AS n FROM entries'),
+            newsletterSubscribers: await count("SELECT COUNT(*) AS n FROM newsletter_subscribers WHERE status = 'subscribed'"),
             ai:Boolean(env.OPENAI_API_KEY), email:Boolean(env.RESEND_API_KEY && env.EMAIL_FROM), documentKey:Boolean(env.DOCUMENT_KEY),
           });
         }
