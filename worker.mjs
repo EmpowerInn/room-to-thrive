@@ -32,7 +32,7 @@ async function educationReply(key,question,history=[]) {
       }}},
     }),
   });
-  if(!response.ok) throw Error('AI unavailable');
+  if(!response.ok) { const detail=await response.text().catch(()=> ''); console.error('OpenAI error', response.status, detail.slice(0,300)); throw Error('AI unavailable'); }
   const result=await response.json();
   const output=result.output?.flatMap(item=>item.content || []).find(item=>item.type==='output_text')?.text;
   if(result.status!=='completed' || !output) throw Error('Incomplete AI reply');
@@ -688,7 +688,8 @@ export default {
             await env.DB.prepare("INSERT INTO help_chat_messages (thread,sender,body,is_ai) VALUES (?,'team',?,1)").bind(thread,answer.reply).run();
             if(answer.needsAdmin) await env.DB.prepare('UPDATE help_chat_messages SET needs_admin=1 WHERE id=?').bind(saved.meta.last_row_id).run();
             return json({sent:true,queued:answer.needsAdmin},201);
-          } catch {
+          } catch (aiError) {
+            console.error('AI reply failed:', aiError?.message || aiError);
             await env.DB.prepare('UPDATE help_chat_messages SET needs_admin=1 WHERE id=?').bind(saved.meta.last_row_id).run();
             return json({sent:true,queued:true},201);
           }
