@@ -266,6 +266,7 @@ const PAGES = {
   '/help': {view:'help', title:'Ask for help · Room to Thrive', desc:'Chat with the Room to Thrive assistant about benefits, school or next steps, or email us for help finding a professional.'},
   '/family-support': {view:'family-support', title:'Family support requests · Room to Thrive', desc:'Families of autistic children going through a hard time can ask for help with a specific cost. Every request and its documents are checked before it is shared.'},
   '/newsletter': {view:'newsletter', title:'Email updates · Room to Thrive', desc:'Get one short email about twice a month with a practical tip, upcoming parent seminars and new free resources for families of autistic children.'},
+  '/videos': {view:'videos', title:'Videos for kids · Room to Thrive', desc:'Short, calm Ranger & Daniel cartoons that teach autistic children and kids with special needs everyday routines, kindness, safety, numbers and letters.'},
   '/about': {view:'about', title:'About us · Room to Thrive', desc:'Room to Thrive is run by Empower Inn, LLC, owned by Peter Ciprian. Learn how we work and how we handle your information.'},
 };
 export default {
