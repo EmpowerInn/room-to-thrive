@@ -59,6 +59,27 @@ const ctx = { waitUntil: p => Promise.resolve(p).catch(e => console.error(e)), p
 
 const server = http.createServer(async (req, res) => {
   try {
+    // Self-hosted videos and posters for the /videos page (supports Range requests for phones and Safari).
+    const media = /^\/media\/videos\/([a-z0-9-]+)\.(mp4|jpg)$/.exec((req.url || '').split('?')[0]);
+    if (media && (req.method === 'GET' || req.method === 'HEAD')) {
+      const file = path.join(here, 'media', 'videos', media[1] + '.' + media[2]);
+      let stat; try { stat = fs.statSync(file); } catch { res.writeHead(404, { 'content-type': 'text/plain' }); res.end('Not found'); return; }
+      const type = media[2] === 'mp4' ? 'video/mp4' : 'image/jpeg';
+      const base = { 'content-type': type, 'accept-ranges': 'bytes', 'cache-control': 'public, max-age=604800', 'x-content-type-options': 'nosniff' };
+      const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+      if (range && (range[1] || range[2])) {
+        let start = range[1] ? Number(range[1]) : stat.size - Number(range[2]);
+        let end = range[1] && range[2] ? Number(range[2]) : stat.size - 1;
+        start = Math.max(0, start); end = Math.min(end, stat.size - 1);
+        if (start > end) { res.writeHead(416, { 'content-range': `bytes */${stat.size}` }); res.end(); return; }
+        res.writeHead(206, { ...base, 'content-range': `bytes ${start}-${end}/${stat.size}`, 'content-length': end - start + 1 });
+        if (req.method === 'HEAD') res.end(); else fs.createReadStream(file, { start, end }).pipe(res);
+        return;
+      }
+      res.writeHead(200, { ...base, 'content-length': stat.size });
+      if (req.method === 'HEAD') res.end(); else fs.createReadStream(file).pipe(res);
+      return;
+    }
     const proto = (req.headers['x-forwarded-proto'] || (onAzure ? 'https' : 'http')).split(',')[0].trim();
     const host = req.headers['x-forwarded-host'] || req.headers.host || 'localhost';
     // Send visitors on the old azurewebsites.net address to the main domain.
