@@ -2022,10 +2022,18 @@ function startView(v){if(viewStarted[v])return;viewStarted[v]=true;if(v==='semin
 function settleAnchor(target){
  let stopped=false;const evs=['wheel','touchstart','keydown','pointerdown'],stop=()=>{stopped=true;};
  for(const e of evs)addEventListener(e,stop,{passive:true,once:true});
- for(const t of [700,1600])setTimeout(()=>{
-  if(!stopped&&target.isConnected){const want=parseFloat(getComputedStyle(target).scrollMarginTop)||0,top=target.getBoundingClientRect().top,max=document.documentElement.scrollHeight-innerHeight;if(Math.abs(top-want)>6&&!(top>want&&scrollY>=max-1))target.scrollIntoView({behavior:'instant'});}
-  if(t===1600)for(const e of evs)removeEventListener(e,stop);
- },t);
+ const align=()=>{
+  if(stopped||!target.isConnected)return;
+  const y=scrollY;
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+   if(stopped||scrollY!==y)return; /* still scrolling: a later check will run */
+   const want=parseFloat(getComputedStyle(target).scrollMarginTop)||0,top=target.getBoundingClientRect().top,max=document.documentElement.scrollHeight-innerHeight;
+   if(Math.abs(top-want)>6&&!(top>want&&scrollY>=max-1))target.scrollIntoView({behavior:'instant'});
+  }));
+ };
+ addEventListener('scrollend',align,{once:true});
+ for(const t of [900,1800])setTimeout(align,t);
+ setTimeout(()=>{for(const e of evs)removeEventListener(e,stop);removeEventListener('scrollend',align);},2000);
 }
 function showView(v,hash,mode,quiet){
  if(!VIEW_NAMES.includes(v))v='home';
