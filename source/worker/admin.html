@@ -59,6 +59,7 @@ async function loadOverview(){
   stat(o.seminarsUpcoming,'upcoming seminars, with '+(o.registrationsUpcoming??0)+' families registered','Manage seminars','/seminars'),
   stat(o.libraryEntries,'resources, activities and places in the library','Edit the library','/guides#library'),
   stat(o.newsletterSubscribers,'people on the email list','See the email list','/newsletter#nl-admin'),
+  stat(o.feedbackRecent,'survey answers in the last 30 days','Read survey answers','/feedback#fb-admin'),
   stat(o.supportApproved,'family stories published','See family stories','/family-support'));
  const c=[[o.email,'Emails (RESEND_API_KEY and EMAIL_FROM)'],[o.ai,'AI assistant and document review (OPENAI_API_KEY)'],[o.documentKey,'Document encryption (DOCUMENT_KEY)']];
  $('#checks').replaceChildren(...c.map(([ok,t])=>{const li=document.createElement('li');li.textContent=(ok?'✓ Ready: ':'✗ Not set: ')+t;return li;}));

@@ -98,6 +98,15 @@ function newsletterWelcome(sub, origin) {
   const html = '<div style="font:16px/1.6 system-ui,sans-serif;color:#13382f;max-width:560px">' + lines.map(line => '<p>' + escapeHtml(line).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#13382f">$1</a>') + '</p>').join('') + '</div>';
   return {to:[sub.email], subject:c.subject, text:lines.join('\n\n'), html};
 }
+/* ---- feedback survey ---- */
+const FEEDBACK_ROLES = ['parent','family','professional','autistic-adult','other'];
+const FEEDBACK_FOUND = ['yes','partly','no','browsing'];
+const FEEDBACK_USED = ['guides','find-help','benefits','daycare','seminars','videos','help-chat','family-support'];
+const feedbackNotifyTo = env => env.FEEDBACK_TO || env.EMAIL_REPLY_TO || 'support@autismsupport.app';
+function feedbackEmail(r, to, origin) {
+  const lines = ['New answer to the Room to Thrive feedback survey (' + r.lang + ').', 'Rating: ' + (r.rating ? r.rating + ' out of 5' : 'not given'), 'Who: ' + (r.role || 'not given'), 'Found what they came for: ' + (r.found || 'not given'), 'Used: ' + (r.used ? r.used.replace(/,/g, ', ') : 'not given'), 'Helped most: ' + (r.helped || '-'), 'Improve or add: ' + (r.improve || '-'), 'Reply to: ' + (r.email || 'anonymous'), 'All answers (sign in first): ' + origin + '/feedback#fb-admin'];
+  return {to:[to], subject:'Feedback survey: ' + (r.rating ? r.rating + '/5' : 'new answer') + (r.improve ? ' · ' + r.improve.slice(0, 60) : ''), text:lines.join('\n\n'), ...(r.email ? {reply_to:r.email} : {})};
+}
 const csvCell = value => { let v = String(value ?? ''); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
 const securityHeaders = {'X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin','Permissions-Policy':'camera=(), microphone=(), geolocation=(), payment=(self \"https://www.paypal.com\")'};
 /* ---- family support requests (hardship help) ---- */
@@ -267,6 +276,7 @@ const PAGES = {
   '/family-support': {view:'family-support', title:'Family support requests · Room to Thrive', desc:'Families of autistic children going through a hard time can ask for help with a specific cost. Every request and its documents are checked before it is shared.'},
   '/newsletter': {view:'newsletter', title:'Email updates · Room to Thrive', desc:'Get one short email about twice a month with a practical tip, upcoming parent seminars and new free resources for families of autistic children.'},
   '/videos': {view:'videos', title:'Videos for kids · Room to Thrive', desc:'Short, calm Ranger & Daniel cartoons that teach autistic children and kids with special needs everyday routines, kindness, safety, numbers and letters.'},
+  '/feedback': {view:'feedback', title:'Share your feedback · Room to Thrive', desc:'A two-minute survey for parents, caregivers and professionals: tell us what helps and how we can make Room to Thrive better.'},
   '/about': {view:'about', title:'About us · Room to Thrive', desc:'Room to Thrive is run by Empower Inn, LLC, owned by Peter Ciprian. Learn how we work and how we handle your information.'},
 };
 export default {
@@ -469,6 +479,57 @@ export default {
         return json({error:'Something went wrong. Please try again.'}, 500);
       }
     }
+    if (url.pathname.startsWith('/api/feedback')) {
+      const sameOrigin = request.headers.get('Origin') === url.origin;
+      const text = (data, name, limit) => typeof data?.[name] === 'string' ? data[name].trim().slice(0, limit) : '';
+      try {
+        if (url.pathname === '/api/feedback' && request.method === 'POST') {
+          if (!sameOrigin) return json({error:'Please send your feedback from the Room to Thrive page.'}, 403);
+          if (!request.headers.get('Content-Type')?.startsWith('application/json')) return json({error:'Expected JSON.'}, 400);
+          const raw = await request.text();
+          if (raw.length > 8000) return json({error:'That is too long.'}, 400);
+          const data = JSON.parse(raw);
+          if (text(data, 'website', 200)) return json({received:true}, 201);
+          const rating = Number.isInteger(data.rating) && data.rating >= 1 && data.rating <= 5 ? data.rating : 0;
+          const role = FEEDBACK_ROLES.includes(data.role) ? data.role : '';
+          const found = FEEDBACK_FOUND.includes(data.found) ? data.found : '';
+          const used = [...new Set(Array.isArray(data.used) ? data.used : [])].filter(u => FEEDBACK_USED.includes(u)).join(',');
+          const helped = text(data, 'helped', 1500), improve = text(data, 'improve', 1500);
+          let email = text(data, 'email', 160).toLowerCase();
+          if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return json({error:'Please check the email address, or leave it empty.'}, 400);
+          if (!rating && !role && !found && !used && !helped && !improve) return json({error:'Please answer at least one question before sending.'}, 400);
+          const lang = ['en','es','fr'].includes(data.lang) ? data.lang : 'en';
+          const source = text(data, 'source', 60).replace(/[^\w./-]/g, '');
+          const burst = await env.DB.prepare("SELECT COUNT(*) AS n FROM feedback_responses WHERE created_at >= datetime('now','-10 minutes')").first();
+          if ((burst?.n || 0) >= 100) return json({error:'Too many answers right now. Please try again in a few minutes.'}, 429);
+          const row = {rating, role, found, used, helped, improve, email, lang, source};
+          await env.DB.prepare('INSERT INTO feedback_responses (rating, role, found, used, helped, improve, email, lang, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(rating, role, found, used, helped, improve, email, lang, source).run();
+          const mailed = sendEmails(env, [feedbackEmail(row, feedbackNotifyTo(env), url.origin)]).catch(() => 0);
+          ctx?.waitUntil ? ctx.waitUntil(mailed) : await mailed;
+          return json({received:true}, 201);
+        }
+        if (!editor) return json({error:'Please sign in as an editor.'}, 403);
+        if (url.pathname === '/api/feedback/responses' && request.method === 'GET') {
+          const {results} = await env.DB.prepare('SELECT id, rating, role, found, used, helped, improve, email, lang, source, created_at FROM feedback_responses ORDER BY created_at DESC, id DESC LIMIT 5000').all();
+          if (url.searchParams.get('format') === 'csv') {
+            const rows = [['date','rating','who','found_what_they_came_for','parts_used','helped_most','improve_or_add','email','language','source'], ...results.map(r => [r.created_at, r.rating || '', r.role, r.found, r.used, r.helped, r.improve, r.email, r.lang, r.source])];
+            return new Response(rows.map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n', {headers:{'Content-Type':'text/csv; charset=utf-8', 'Content-Disposition':'attachment; filename="room-to-thrive-feedback.csv"', 'Cache-Control':'no-store'}});
+          }
+          return json({responses:results, email:Boolean(env.RESEND_API_KEY && env.EMAIL_FROM), notify:feedbackNotifyTo(env)});
+        }
+        const removing = /^\/api\/feedback\/responses\/(\d+)$/.exec(url.pathname);
+        if (removing && request.method === 'DELETE') {
+          if (!sameOrigin) return json({error:'Please use the Room to Thrive page.'}, 403);
+          await env.DB.prepare('DELETE FROM feedback_responses WHERE id = ?').bind(Number(removing[1])).run();
+          return json({removed:true});
+        }
+        return json({error:'Not found.'}, 404);
+      } catch (error) {
+        if (error instanceof SyntaxError) return json({error:'That did not look right. Please try again.'}, 400);
+        console.error('Feedback error', error);
+        return json({error:'Something went wrong. Please try again.'}, 500);
+      }
+    }
     if (url.pathname === '/admin' && (request.method === 'GET' || request.method === 'HEAD')) {
       return new Response(adminPage, {headers:{'Content-Type':'text/html; charset=utf-8', 'Cache-Control':'no-store', 'X-Frame-Options':'DENY', 'Content-Security-Policy':"default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; form-action 'self'", 'X-Robots-Tag':'noindex', ...securityHeaders}});
     }
@@ -524,6 +585,7 @@ export default {
             chatsNeedingTeam: await count("SELECT COUNT(DISTINCT thread) AS n FROM help_chat_messages WHERE needs_admin = 1 AND created_at >= datetime('now','-14 days')"),
             libraryEntries: await count('SELECT COUNT(*) AS n FROM entries'),
             newsletterSubscribers: await count("SELECT COUNT(*) AS n FROM newsletter_subscribers WHERE status = 'subscribed'"),
+            feedbackRecent: await count("SELECT COUNT(*) AS n FROM feedback_responses WHERE created_at >= datetime('now','-30 days')"),
             ai:Boolean(env.OPENAI_API_KEY), email:Boolean(env.RESEND_API_KEY && env.EMAIL_FROM), documentKey:Boolean(env.DOCUMENT_KEY),
           });
         }
